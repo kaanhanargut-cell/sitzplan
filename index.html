@@ -279,11 +279,17 @@ const T = {
     gM:"m", gF:"w", gX:"d",
     vApart:"{a} und {b} sitzen nebeneinander", vNear:"{a} und {b} sitzen nah beieinander", vTogether:"{a} und {b} sitzen nicht nebeneinander",
     vFront:"{a} sitzt nicht vorne", vBack:"{a} sitzt nicht hinten", vRepeat:"{n} Banknachbarschaft(en) wie in den letzten Plänen", vUnseated:"{a} hat keinen Platz",
-    loginTitle:"Anmelden", loginBody:"Gib deine E-Mail-Adresse ein. Du bekommst einen Anmeldelink, kein Passwort nötig.",
-    email:"E-Mail", sendLink:"Anmeldelink senden", linkSent:"Link an {x} gesendet. Bitte Postfach (auch Spam) prüfen und den Link auf diesem Gerät öffnen.",
-    rateLimit:"Zu viele Anmeldelinks in kurzer Zeit. Bitte in einer Stunde erneut versuchen.", loginFail:"Anmeldelink konnte nicht gesendet werden. Adresse prüfen.",
+    loginTitle:"Anmelden", loginBody:"Mit E-Mail-Adresse und Passwort anmelden.",
+    email:"E-Mail", password:"Passwort", signIn:"Anmelden", badLogin:"E-Mail oder Passwort stimmt nicht.",
+    forgot:"Passwort vergessen?", forgotNeedEmail:"Bitte zuerst oben die E-Mail-Adresse eintragen.",
+    resetSent:"Link zum Zurücksetzen an {x} gesendet. Bitte Postfach (auch Spam) prüfen.",
+    rateLimit:"Zu viele Versuche in kurzer Zeit. Bitte später erneut versuchen.", loginFail:"Das hat nicht geklappt. Bitte Eingaben prüfen.",
     deniedTitle:"Kein Zugriff", deniedBody:"{x} ist nicht für das Team freigeschaltet. Bitte die Person fragen, die den Sitzplan verwaltet.",
     logout:"Abmelden", setupTitle:"Noch nicht eingerichtet", setupBody:"Die Verbindung zum Server fehlt (config.js). Bitte die Einrichtung abschließen.",
+    changePw:"Passwort ändern", changePwBody:"Neues Passwort für {x}. Mindestens 8 Zeichen.", newPw:"Neues Passwort", repeatPw:"Neues Passwort wiederholen",
+    savePw:"Passwort speichern", pwSaved:"Passwort gespeichert.", pwMismatch:"Die beiden Passwörter sind nicht gleich.", pwShort:"Mindestens 8 Zeichen.",
+    pwSame:"Bitte ein anderes Passwort als das bisherige wählen.", pwFail:"Passwort konnte nicht gespeichert werden.",
+    recoveryTitle:"Neues Passwort festlegen", recoveryBody:"Du hast den Link zum Zurücksetzen geöffnet. Lege jetzt ein neues Passwort fest.",
     pairHint:"„getrennt“ gilt auch schräg und vorne/hinten. „zusammen“ heißt: direkt nebeneinander.",
   },
   en: {
@@ -328,11 +334,17 @@ const T = {
     gM:"m", gF:"f", gX:"x",
     vApart:"{a} and {b} sit side by side", vNear:"{a} and {b} sit close together", vTogether:"{a} and {b} don't sit side by side",
     vFront:"{a} isn't in front", vBack:"{a} isn't at the back", vRepeat:"{n} desk pair(s) repeated from recent plans", vUnseated:"{a} has no seat",
-    loginTitle:"Sign in", loginBody:"Enter your email address. You will get a sign-in link; no password needed.",
-    email:"Email", sendLink:"Send sign-in link", linkSent:"Link sent to {x}. Check your inbox (and spam) and open the link on this device.",
-    rateLimit:"Too many sign-in links in a short time. Please try again in an hour.", loginFail:"Couldn't send the sign-in link. Check the address.",
+    loginTitle:"Sign in", loginBody:"Sign in with your email address and password.",
+    email:"Email", password:"Password", signIn:"Sign in", badLogin:"Email or password is wrong.",
+    forgot:"Forgot password?", forgotNeedEmail:"Enter your email address above first.",
+    resetSent:"Reset link sent to {x}. Check your inbox (and spam).",
+    rateLimit:"Too many attempts in a short time. Please try again later.", loginFail:"That didn't work. Please check your input.",
     deniedTitle:"No access", deniedBody:"{x} isn't enabled for the team. Ask whoever manages the seating plans.",
     logout:"Sign out", setupTitle:"Not set up yet", setupBody:"The server connection is missing (config.js). Please finish the setup.",
+    changePw:"Change password", changePwBody:"New password for {x}. At least 8 characters.", newPw:"New password", repeatPw:"Repeat new password",
+    savePw:"Save password", pwSaved:"Password saved.", pwMismatch:"The two passwords don't match.", pwShort:"At least 8 characters.",
+    pwSame:"Please choose a password different from the current one.", pwFail:"Couldn't save the password.",
+    recoveryTitle:"Set a new password", recoveryBody:"You opened the reset link. Set a new password now.",
     pairHint:"“apart” also covers diagonal and front/behind. “together” means directly side by side.",
   }
 };
@@ -676,6 +688,7 @@ function renderTop(){
   const tabs = classes.length ? h("div",{class:"tabs",role:"tablist"}, ["plan","class","rules","room"].map(k=>h("button",{role:"tab","aria-selected":String(S.tab===k), onclick:()=>{ S.tab=k; S.sel=null; S.confirm=null; if(k==="room") S.curRoom = cls()?.roomId || S.curRoom; render(); }, text:t({plan:"tabPlan",class:"tabClass",rules:"tabRules",room:"tabRoom"}[k])}))) : null;
   const lang = h("div",{class:"lang"}, ["de","en"].map(l=>h("button",{"aria-pressed":String(S.lang===l), text:l.toUpperCase(), onclick:()=>{ S.lang=l; store.set("sp-lang",l); render(); }})));
   top.replaceChildren(...[brand, S.gate?null:pick, S.gate?null:tabs, h("div",{class:"spacer"}), S.gate?null:h("span",{class:"status "+st[0]}, h("span",{class:"dot"}), t(st[1])), lang,
+    S.user && S.gate!=="denied" ? h("button",{class:"btn ghost",style:"min-height:32px;padding:4px 8px",onclick:openChangePw,text:t("changePw")}) : null,
     S.user ? h("button",{class:"btn ghost",style:"min-height:32px;padding:4px 8px",title:S.user,onclick:signOut,text:t("logout")}) : null].filter(Boolean));
 }
 function renderBanner(){
@@ -1059,7 +1072,7 @@ async function exportPng(){
   catch(e){ toast(e?.code==="declined" ? t("dlDeclined") : t("dlFail")); }
 }
 
-/* ---------- boot (v3: Supabase, Frankfurt) ---------- */
+/* ---------- boot (v3: Supabase, Frankfurt; e-mail + password sign-in) ---------- */
 const CFG = window.SITZPLAN_CONFIG || {};
 let sb = null;
 downloads = { async save({filename, data}){
@@ -1107,13 +1120,32 @@ function startSync(){
 }
 function stopSync(){ if(channel){ sb.removeChannel(channel); channel=null; } db=null; S.rooms={}; S.classes={}; S.got={rooms:false,classes:false}; }
 async function signOut(){ try{ await sb.auth.signOut(); }catch(e){} }
+function openChangePw(){ S.gate = "changepw"; render(); }
 async function onSession(session){
-  if(!session){ stopSync(); S.user=null; S.gate="login"; render(); return; }
-  if(S.user===session.user.email && db) return;
-  S.user = session.user.email; S.gate = null; S.mode = "connecting"; render();
+  if(!session){ stopSync(); S.user=null; S.recovery=false; S.gate="login"; render(); return; }
+  if(S.user===session.user.email && db){ if(S.recovery){ S.gate="recovery"; render(); } return; }
+  S.user = session.user.email; S.gate = S.recovery ? "recovery" : null; S.mode = "connecting"; render();
   const {data:allowed, error} = await sb.rpc("am_i_allowed");
   if(error || !allowed){ S.gate = "denied"; render(); return; }
   startSync();
+}
+function pwForm({title, body, submitLabel, onDone, cancel}){
+  const msg = h("p",{class:"hint",role:"status"});
+  const p1 = h("input",{type:"password",id:"newPw1",autocomplete:"new-password",required:true,minlength:"8",style:"font-size:16px"});
+  const p2 = h("input",{type:"password",id:"newPw2",autocomplete:"new-password",required:true,minlength:"8",style:"font-size:16px"});
+  const btn = h("button",{class:"btn primary",type:"submit",text:submitLabel});
+  const form = h("form",{class:"stack",onsubmit: async e => {
+    e.preventDefault(); msg.className="warn";
+    if(p1.value.length < 8){ msg.textContent = t("pwShort"); return; }
+    if(p1.value !== p2.value){ msg.textContent = t("pwMismatch"); return; }
+    btn.disabled = true;
+    const {error} = await sb.auth.updateUser({password:p1.value});
+    btn.disabled = false;
+    if(error){ msg.textContent = /same|different/i.test(error.message) ? t("pwSame") : t("pwFail"); return; }
+    onDone();
+  }}, h("label",{class:"f"}, t("newPw"), p1), h("label",{class:"f"}, t("repeatPw"), p2),
+     h("div",{class:"row"}, btn, cancel ? h("button",{class:"btn",type:"button",onclick:cancel,text:t("cancel")}) : null), msg);
+  return h("div",{class:"emptyCard"}, h("h2",{text:title}), h("p",{text:body}), form);
 }
 function renderGate(main){
   main.style.gridTemplateColumns = "1fr";
@@ -1123,18 +1155,30 @@ function renderGate(main){
   } else if(S.gate==="denied"){
     card = h("div",{class:"emptyCard"}, h("h2",{text:t("deniedTitle")}), h("p",{text:t("deniedBody",{x:S.user||""})}),
       h("div",{class:"row"}, h("button",{class:"btn",onclick:signOut,text:t("logout")})));
+  } else if(S.gate==="recovery"){
+    card = pwForm({title:t("recoveryTitle"), body:t("recoveryBody"), submitLabel:t("savePw"),
+      onDone:()=>{ S.recovery=false; S.gate=null; history.replaceState(null,"",location.pathname); render(); toast(t("pwSaved")); }});
+  } else if(S.gate==="changepw"){
+    card = pwForm({title:t("changePw"), body:t("changePwBody",{x:S.user||""}), submitLabel:t("savePw"),
+      onDone:()=>{ S.gate=null; render(); toast(t("pwSaved")); }, cancel:()=>{ S.gate=null; render(); }});
   } else {
     const msg = h("p",{class:"hint",role:"status"});
-    const inp = h("input",{type:"email",id:"loginEmail",autocomplete:"email",required:true,placeholder:"name@schule.de",style:"font-size:16px"});
-    const btn = h("button",{class:"btn primary",type:"submit",text:t("sendLink")});
+    const em = h("input",{type:"email",id:"loginEmail",autocomplete:"username",required:true,placeholder:"vorname.nachname@schule.hessen.de",style:"font-size:16px"});
+    const pw = h("input",{type:"password",id:"loginPw",autocomplete:"current-password",required:true,style:"font-size:16px"});
+    const btn = h("button",{class:"btn primary",type:"submit",text:t("signIn")});
     const form = h("form",{class:"stack",onsubmit: async e => {
-      e.preventDefault(); const email = inp.value.trim(); if(!email) return;
-      btn.disabled = true; msg.textContent = "";
-      const {error} = await sb.auth.signInWithOtp({email, options:{emailRedirectTo: location.origin + location.pathname}});
+      e.preventDefault(); btn.disabled = true; msg.textContent = "";
+      const {error} = await sb.auth.signInWithPassword({email: em.value.trim(), password: pw.value});
       btn.disabled = false;
-      if(error){ msg.textContent = /rate|limit|seconds/i.test(error.message) ? t("rateLimit") : t("loginFail"); msg.className="warn"; }
-      else { msg.textContent = t("linkSent",{x:email}); msg.className="hint"; }
-    }}, h("label",{class:"f"}, t("email"), inp), btn, msg);
+      if(error){ msg.className="warn"; msg.textContent = /invalid|credentials/i.test(error.message) ? t("badLogin") : /rate|limit|too many/i.test(error.message) ? t("rateLimit") : t("loginFail"); }
+    }}, h("label",{class:"f"}, t("email"), em), h("label",{class:"f"}, t("password"), pw), btn,
+      h("button",{class:"btn ghost",type:"button",style:"align-self:flex-start;min-height:32px;padding:4px 0",text:t("forgot"),onclick: async () => {
+        const email = em.value.trim(); msg.className="warn";
+        if(!email){ msg.textContent = t("forgotNeedEmail"); em.focus(); return; }
+        const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
+        if(error){ msg.textContent = /rate|limit|seconds/i.test(error.message) ? t("rateLimit") : t("loginFail"); }
+        else { msg.className="hint"; msg.textContent = t("resetSent",{x:email}); }
+      }}), msg);
     card = h("div",{class:"emptyCard"}, h("h2",{text:t("loginTitle")}), h("p",{text:t("loginBody")}), form);
   }
   main.replaceChildren(h("div",{class:"stage"}, card));
@@ -1144,7 +1188,10 @@ render();
 (async () => {
   if(!CFG.url || !CFG.anonKey || !window.supabase){ S.gate="setup"; render(); return; }
   sb = window.supabase.createClient(CFG.url, CFG.anonKey, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:"implicit"}});
-  sb.auth.onAuthStateChange((_ev, session) => { setTimeout(()=>onSession(session), 0); });
+  sb.auth.onAuthStateChange((ev, session) => {
+    if(ev==="PASSWORD_RECOVERY") S.recovery = true;
+    setTimeout(()=>onSession(session), 0);
+  });
   const {data} = await sb.auth.getSession();
   if(!data.session){ S.gate="login"; render(); }
 })();
