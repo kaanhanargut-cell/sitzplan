@@ -1163,17 +1163,17 @@ function renderGate(main){
       onDone:()=>{ S.gate=null; render(); toast(t("pwSaved")); }, cancel:()=>{ S.gate=null; render(); }});
   } else {
     const msg = h("p",{class:"hint",role:"status"});
-    const em = h("input",{type:"email",id:"loginEmail",autocomplete:"username",required:true,placeholder:"vorname.nachname@schule.hessen.de",style:"font-size:16px"});
+    const em = h("input",{type:"email",id:"loginEmail",autocomplete:"username",autocapitalize:"none",autocorrect:"off",spellcheck:"false",required:true,placeholder:"vorname.nachname@schule.hessen.de",style:"font-size:16px"});
     const pw = h("input",{type:"password",id:"loginPw",autocomplete:"current-password",required:true,style:"font-size:16px"});
     const btn = h("button",{class:"btn primary",type:"submit",text:t("signIn")});
     const form = h("form",{class:"stack",onsubmit: async e => {
       e.preventDefault(); btn.disabled = true; msg.textContent = "";
-      const {error} = await sb.auth.signInWithPassword({email: em.value.trim(), password: pw.value});
+      const {error} = await sb.auth.signInWithPassword({email: em.value.trim().toLowerCase(), password: pw.value});
       btn.disabled = false;
       if(error){ msg.className="warn"; msg.textContent = /invalid|credentials/i.test(error.message) ? t("badLogin") : /rate|limit|too many/i.test(error.message) ? t("rateLimit") : t("loginFail"); }
     }}, h("label",{class:"f"}, t("email"), em), h("label",{class:"f"}, t("password"), pw), btn,
       h("button",{class:"btn ghost",type:"button",style:"align-self:flex-start;min-height:32px;padding:4px 0",text:t("forgot"),onclick: async () => {
-        const email = em.value.trim(); msg.className="warn";
+        const email = em.value.trim().toLowerCase(); msg.className="warn";
         if(!email){ msg.textContent = t("forgotNeedEmail"); em.focus(); return; }
         const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
         if(error){ msg.textContent = /rate|limit|seconds/i.test(error.message) ? t("rateLimit") : t("loginFail"); }
